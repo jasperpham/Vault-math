@@ -6988,6 +6988,28 @@ MonoBehaviour:
   installationRoutineCheckpoint:
     _installationRoutineId: 2063f481-1b63-4eda-9ee8-a00df98536bc
     _installationVariants: []
+--- !u!114 &1084235682 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8702425413754196321, guid: 0a7d2469f24041c4284c66706f84c45e, type: 3}
+  m_PrefabInstance: {fileID: 1084235678}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9af9ea683544b184083cef283557012d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &1084235683 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6147449420076126337, guid: 0a7d2469f24041c4284c66706f84c45e, type: 3}
+  m_PrefabInstance: {fileID: 1084235678}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9af9ea683544b184083cef283557012d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1091128810
 GameObject:
   m_ObjectHideFlags: 0
@@ -9027,9 +9049,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d9061661c642f2547a5153d5365cfaef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MathVault.VaultGame
-  trackingOrigin: {fileID: 0}
-  trackingSpace: {fileID: 0}
-  playerCamera: {fileID: 0}
+  trackingOrigin: {fileID: 1872572274}
+  trackingSpace: {fileID: 1859503277}
+  playerCamera: {fileID: 35752964}
   Buttons:
   - {fileID: 1344005327}
   - {fileID: 1392665047}
@@ -9090,6 +9112,8 @@ MonoBehaviour:
   Green: {fileID: 5867223972176464497, guid: 9f838db1898a4fc48ad106e32247a628, type: 2}
   Off: {fileID: 4833788482592932377, guid: 9f838db1898a4fc48ad106e32247a628, type: 2}
   annexArrival: {fileID: 2074591100}
+  xr: {fileID: 1872572275}
+  maximumOperands: 050000000a0000000f00000014000000
 --- !u!4 &1412702259
 Transform:
   m_ObjectHideFlags: 0
@@ -12647,6 +12671,8 @@ GameObject:
   - component: {fileID: 1872572272}
   - component: {fileID: 1872572271}
   - component: {fileID: 1872572270}
+  - component: {fileID: 1872572276}
+  - component: {fileID: 1872572275}
   m_Layer: 0
   m_Name: '[BuildingBlock] Camera Rig'
   m_TagString: Untagged
@@ -12743,7 +12769,7 @@ MonoBehaviour:
   virtualGreenScreenApplyDepthCulling: 0
   virtualGreenScreenDepthTolerance: 0.2
   mrcActivationMode: 0
-  launchSimultaneousHandsControllersOnStartup: 0
+  launchSimultaneousHandsControllersOnStartup: 1
   isInsightPassthroughEnabled: 0
   shouldBoundaryVisibilityBeSuppressed: 0
   requestBodyTrackingPermissionOnStartup: 0
@@ -12761,7 +12787,7 @@ MonoBehaviour:
   AllowRecenter: 1
   LateControllerUpdate: 1
   LateLatching: 0
-  controllerDrivenHandPosesType: 0
+  controllerDrivenHandPosesType: 2
   SimultaneousHandsAndControllersEnabled: 0
   _readOnlyWideMotionModeHandPosesEnabled: 0
   wideMotionModeHandPosesEnabled: 0
@@ -12810,7 +12836,7 @@ Transform:
   m_GameObject: {fileID: 1872572269}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: -1.02}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12818,6 +12844,48 @@ Transform:
   - {fileID: 1084235679}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1872572275
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1872572269}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9699f8778f68ea47984d84716e52dfa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MathVault.VaultXR
+  leftHand: {fileID: 1084235683}
+  rightHand: {fileID: 1084235682}
+  walkSpeed: 1.3
+  stickDeadZone: 0.2
+  body: {fileID: 1872572276}
+--- !u!143 &1872572276
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1872572269}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.65
+  m_Radius: 0.15
+  m_SlopeLimit: 45
+  m_StepOffset: 0.05
+  m_SkinWidth: 0.015
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.825, z: 0}
 --- !u!1 &1880862544
 GameObject:
   m_ObjectHideFlags: 0

@@ -25,17 +25,15 @@ namespace MathVault
         [SerializeField] Transform annexArrival;
         readonly Dictionary<Collider, int> keys = new();
 
-        readonly XRNode[] hands = { XRNode.LeftHand, XRNode.RightHand };
-        readonly bool[] triggerHeld = new bool[2];
-        readonly bool[] hadTip = new bool[2];
-        readonly Vector3[] priorTip = new Vector3[2];
+        [SerializeField] VaultXR xr;
+        [SerializeField] int[] maximumOperands = { 5, 10, 15, 20 };
         readonly float[] keyRelease = new float[12];
         readonly Vector3[] keyRest = new Vector3[12];
-        readonly LineRenderer[] rays = new LineRenderer[2];
         int level, correct, left, right;
         string entry = "";
         bool transitioning, finished;
         bool desktop;
+        [System.NonSerialized] bool ready;
 
         void Start()
         {
@@ -69,21 +67,11 @@ namespace MathVault
                 keys.Add(Buttons[index], Keypad[index]);
                 if (KeyTravel[index]) keyRest[index] = KeyTravel[index].localPosition;
             }
-            for (int index = 0; index < rays.Length; index++)
-            {
-                var source = new GameObject(hands[index] + " aim");
-                source.transform.SetParent(transform);
-                var ray = source.AddComponent<LineRenderer>();
-                ray.material = Green;
-                ray.positionCount = 2;
-                ray.startWidth = .003f;
-                ray.endWidth = .001f;
-                ray.enabled = false;
-                rays[index] = ray;
-            }
+            if (!desktop && xr) xr.Begin(this, playerCamera);
 
             Answer.Show("");
             NextProblem();
+            ready = true;
         }
 
         public void BuildRoom()
@@ -106,13 +94,14 @@ namespace MathVault
 
         void NextProblem()
         {
-            int maximum = (level + 1) * 5;
+            int maximum = maximumOperands != null && level < maximumOperands.Length
+                ? Mathf.Clamp(maximumOperands[level],0,49) : (level + 1) * 5;
             int previousLeft = left, previousRight = right;
             do
             {
                 left = Random.Range(0, maximum + 1);
                 right = Random.Range(0, maximum + 1);
-            } while (left == previousLeft && right == previousRight && (level > 0 || correct > 0));
+            } while (maximum > 0 && left == previousLeft && right == previousRight && (level > 0 || correct > 0));
             Problem.Show($"{left}+{right}=?");
         }
 
@@ -121,35 +110,38 @@ namespace MathVault
             int index = System.Array.IndexOf(Keypad,key);
             if (index >= 0) keyRelease[index] = Time.time + .095f;
             if (transitioning || finished) return;
-            if (key >= 0 && key <= 9)
+            if (key == -2)
             {
-                if (entry == "0") entry = "";
-                if (entry.Length < 2) entry += key;
+                SubmitAnswer();
+                return;
             }
-            else if (key == -1 && entry.Length > 0)
-            {
+            if (key == -1 && entry.Length > 0)
                 entry = entry[..^1];
-            }
-            else if (key == -2 && int.TryParse(entry, out int value))
-            {
-                entry = "";
-                if (value == left + right)
-                {
-                    Lamps[correct++].sharedMaterial = Green;
-                    if (correct == Lamps.Length)
-                    {
-                        Quadrants[level].sharedMaterial = Green;
-                        StartCoroutine(Advance());
-                    }
-                    else NextProblem();
-                }
-                else
-                {
-                    StartCoroutine(Retry());
-                    return;
-                }
-            }
+            if (key >= 0 && key <= 9 && (entry.Length < 2 || entry == "0"))
+                entry = entry == "0" ? key.ToString() : entry + key;
             Answer.Show(entry);
+        }
+
+        void SubmitAnswer()
+        {
+            if (!int.TryParse(entry,out int value)) return;
+            entry = "";
+            if (value != left + right)
+            {
+                StartCoroutine(Retry());
+                return;
+            }
+
+            Answer.Show("");
+            Lamps[correct].sharedMaterial = Green;
+            correct++;
+            if (correct < Lamps.Length)
+            {
+                NextProblem();
+                return;
+            }
+            Quadrants[level].sharedMaterial = Green;
+            StartCoroutine(Advance());
         }
 
         IEnumerator Retry()
@@ -189,8 +181,7 @@ namespace MathVault
 
         void Update()
         {
-            if (!rays[0]) return;
-            for (int index = 0; index < hands.Length; index++) UpdateHand(index);
+            if (!ready) return;
             for (int index = 0; index < KeyTravel.Length; index++)
             {
                 Transform cap = KeyTravel[index];
@@ -227,54 +218,34 @@ namespace MathVault
 #endif
         }
 
-        void UpdateHand(int index)
-        {
-            InputDevice hand = InputDevices.GetDeviceAtXRNode(hands[index]);
-            var line = rays[index];
-            if (!trackingOrigin || !hand.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 position) ||
-                !hand.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion rotation))
-            {
-                line.enabled = false;
-                triggerHeld[index] = false;
-                hadTip[index] = false;
-                return;
-            }
-            hand.TryGetFeatureValue(CommonUsages.triggerButton, out bool pressed);
-            Transform space = trackingSpace ? trackingSpace : trackingOrigin;
-            var ray = new Ray(space.TransformPoint(position), space.rotation * rotation * Vector3.forward);
-            // The tip sits ahead of the tracked grip so the key can be pressed with the controller.
-            Vector3 tip = ray.GetPoint(.10f);
-            bool poked = hadTip[index] && Poke(priorTip[index], tip);
-            priorTip[index] = tip;
-            hadTip[index] = true;
-            float distance = Aim(ray, !poked && pressed && !triggerHeld[index]);
-            triggerHeld[index] = pressed;
-            line.enabled = true;
-            line.SetPosition(0, ray.origin);
-            line.SetPosition(1, ray.GetPoint(distance));
-        }
-
-        bool Poke(Vector3 previous, Vector3 tip)
+        internal Collider Poke(Vector3 previous, Vector3 tip)
         {
             Vector3 travel = tip - previous;
             float distance = travel.magnitude;
-            if (distance < .001f || distance > .20f) return false;
+            if (distance < .0001f || distance > .20f) return null;
             var ray = new Ray(previous,travel / distance);
             foreach (RaycastHit hit in SortedHits(ray, distance))
             {
                 if (keys.TryGetValue(hit.collider,out int key) &&
-                    Vector3.Dot(ray.direction,hit.collider.transform.forward) > .35f &&
+                    Vector3.Dot(ray.direction,hit.collider.transform.forward) > .15f &&
                     Vector3.Dot(hit.normal,-hit.collider.transform.forward) > .7f)
                 {
                     Press(key);
-                    return true;
+                    return hit.collider;
                 }
-                if (hit.collider.transform.IsChildOf(transform)) return false;
+                if (hit.collider.transform.IsChildOf(transform)) return null;
             }
-            return false;
+            return null;
         }
 
-        float Aim(Ray ray, bool select)
+        internal void HoldKey(Collider key)
+        {
+            if (!keys.TryGetValue(key,out int digit)) return;
+            int index = System.Array.IndexOf(Keypad,digit);
+            keyRelease[index] = Time.time + .04f;
+        }
+
+        internal float Aim(Ray ray, bool select)
         {
             foreach (RaycastHit hit in SortedHits(ray))
             {
@@ -306,11 +277,14 @@ namespace MathVault
             if (!origin) return;
             Vector3 target = annexArrival.position;
             Vector3 offset = target - playerCamera.transform.position;
-            origin.position += new Vector3(offset.x, 0, offset.z);
+            if (!desktop && xr) xr.Reposition(origin.position + new Vector3(offset.x,0,offset.z));
+            else origin.position += new Vector3(offset.x,0,offset.z);
             if (desktop) origin.rotation = Quaternion.identity;
         }
     }
 }
+
+
 
 
 
