@@ -63,8 +63,8 @@ namespace MathVault
             }
 
             Vector3 step = room.InverseTransformVector(movement * Time.deltaTime);
-            float x = Mathf.Clamp(roomHead.x + step.x,-1.56f,1.56f);
-            float z = Mathf.Clamp(roomHead.z + step.z,-1.59f,4.23f);
+            float x = Mathf.Clamp(roomHead.x + step.x,Mathf.Min(roomHead.x,-1.56f),Mathf.Max(roomHead.x,1.56f));
+            float z = Mathf.Clamp(roomHead.z + step.z,Mathf.Min(roomHead.z,-1.59f),Mathf.Max(roomHead.z,4.23f));
             Vector3 boundedStep = room.TransformVector(new Vector3(x - roomHead.x,0,z - roomHead.z));
             if (body.isGrounded) boundedStep += Vector3.down * (.4f * Time.deltaTime);
             body.Move(boundedStep);
