@@ -35,6 +35,64 @@ namespace MathVault
             Podium();
         }
 
+        internal Transform BuildTreasure()
+        {
+            Transform treasure = Child(room, "Vault treasure", new(0,0,3.91f));
+            Material stone = Paint("Charcoal plinth", 0x283238);
+            Material wood = Paint("Dark walnut", 0x613823);
+            Material lining = Paint("Burgundy velvet", 0x541C29);
+            Material brass = Paint("Aged brass", 0xB47B34, .48f);
+            Material gold = Paint("Treasure gold", 0xFBC650, .42f, .18f);
+
+            Box(treasure,"Plinth foot",new(0,.05f,0),new(1.18f,.10f,.75f),stone,false);
+            Box(treasure,"Plinth",new(0,.21f,0),new(1.04f,.32f,.66f),stone);
+            Box(treasure,"Brass edge",new(0,.38f,0),new(1.18f,.035f,.75f),brass,false);
+            Box(treasure,"Plinth top",new(0,.42f,0),new(1.14f,.055f,.72f),stone,false);
+
+            Transform chest = Child(treasure,"Open treasure chest",new(0,.45f,0));
+            Box(chest,"Chest base",new(0,.045f,0),new(.88f,.09f,.51f),wood,false);
+            Box(chest,"Velvet lining",new(0,.10f,0),new(.79f,.035f,.43f),lining,false);
+            foreach (int side in new[] { -1, 1 })
+            {
+                Box(chest,"Chest side",new(side * .42f,.15f,0),new(.045f,.23f,.51f),wood,false);
+                Box(chest,"Chest panel",new(0,.15f,side * .235f),new(.82f,.23f,.045f),wood,false);
+                Box(chest,"Brass rim",new(0,.27f,side * .235f),new(.89f,.022f,.048f),brass,false);
+                Box(chest,"Brass strap",new(side * .29f,.15f,-.26f),new(.055f,.215f,.015f),brass,false);
+            }
+
+            Transform lid = Child(chest,"Open lid",new(0,.27f,.24f));
+            lid.localRotation = Quaternion.Euler(68,0,0);
+            Box(lid,"Lid panel",new(0,0,-.24f),new(.89f,.065f,.50f),wood,false);
+            Box(lid,"Lid lining",new(0,-.04f,-.24f),new(.76f,.018f,.39f),lining,false);
+            Box(lid,"Lid brass rim",new(0,0,-.49f),new(.9f,.072f,.033f),brass,false);
+            Box(chest,"Lock plate",new(0,.20f,-.268f),new(.10f,.108f,.018f),brass,false);
+            Box(chest,"Keyhole",new(0,.20f,-.28f),new(.017f,.036f,.006f),lining,false);
+
+            for (int i = 0; i < 8; i++)
+            {
+                float x = (i % 4 - 1.5f) * .17f;
+                float z = i < 4 ? -.11f : .09f;
+                Transform bar = Box(chest,"Gold ingot",new(x,.18f + (i % 3) * .022f,z),
+                    new(.142f,.085f,.104f),gold,false);
+                bar.localRotation = Quaternion.Euler(0,(i % 3 - 1) * 14,0);
+                var coin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                coin.name = "Gold coin";
+                coin.GetComponent<Collider>().enabled = false;
+                coin.GetComponent<Renderer>().sharedMaterial = gold;
+                Transform piece = coin.transform;
+                piece.SetParent(chest,false);
+                piece.localPosition = bar.localPosition + new Vector3(.018f,.049f,.008f);
+                piece.localScale = new(.085f,.007f,.085f);
+            }
+
+            var light = Child(treasure,"Treasure light",new(0,1.08f,-.30f)).gameObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f,.77f,.44f);
+            light.range = 1.7f;
+            light.intensity = 2f;
+            return treasure;
+        }
+
         void Architecture()
         {
             Box(room, "Vault floor", new(0,-.09f,0), new(3.6f,.18f,3.65f), floor);

@@ -34,6 +34,8 @@ namespace MathVault
         bool transitioning, finished;
         bool desktop;
         [System.NonSerialized] bool ready;
+        Transform treasure;
+        VaultAudio feedback;
 
         void Start()
         {
@@ -62,6 +64,9 @@ namespace MathVault
 
             desktop = !trackingOrigin;
             if (!Hinge) BuildRoom();
+            treasure = new VaultRoom(this).BuildTreasure();
+            treasure.gameObject.SetActive(false);
+            feedback = new VaultAudio(transform, transform.Find("Calculator podium"), Hinge);
             for (int index = 0; index < Keypad.Length; index++)
             {
                 keys.Add(Buttons[index], Keypad[index]);
@@ -108,7 +113,9 @@ namespace MathVault
         public void Press(int key)
         {
             int index = System.Array.IndexOf(Keypad,key);
-            if (index >= 0) keyRelease[index] = Time.time + .095f;
+            if (!ready || index < 0) return;
+            keyRelease[index] = Time.time + .095f;
+            feedback.KeyPress();
             if (transitioning || finished) return;
             if (key == -2)
             {
@@ -128,6 +135,7 @@ namespace MathVault
             entry = "";
             if (value != left + right)
             {
+                feedback.IncorrectAnswer();
                 StartCoroutine(Retry());
                 return;
             }
@@ -135,6 +143,7 @@ namespace MathVault
             Answer.Show("");
             Lamps[correct].sharedMaterial = Green;
             correct++;
+            feedback.CorrectAnswer();
             if (correct < Lamps.Length)
             {
                 NextProblem();
@@ -162,13 +171,16 @@ namespace MathVault
             {
                 finished = true;
                 Problem.Show("OPEN");
-                const float duration = 2.4f;
+                treasure.gameObject.SetActive(true);
+                feedback.OpenDoor();
+                const float duration = VaultAudio.DoorDuration;
                 for (float time = 0; time < duration; time += Time.deltaTime)
                 {
                     Hinge.localRotation = Quaternion.Euler(0, -105 * Mathf.SmoothStep(0, 1, time / duration), 0);
                     yield return null;
                 }
                 Hinge.localRotation = Quaternion.Euler(0, -105, 0);
+                feedback.RevealTreasure();
             }
             else
             {
@@ -279,8 +291,10 @@ namespace MathVault
             Vector3 offset = target - playerCamera.transform.position;
             if (!desktop && xr) xr.Reposition(origin.position + new Vector3(offset.x,0,offset.z));
             else origin.position += new Vector3(offset.x,0,offset.z);
-            if (desktop) origin.rotation = Quaternion.identity;
+            if (desktop) origin.LookAt(treasure.TransformPoint(Vector3.up * .70f));
         }
+
+        void OnDestroy() => feedback?.Dispose();
     }
 }
 
