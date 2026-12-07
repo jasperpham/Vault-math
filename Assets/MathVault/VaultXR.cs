@@ -9,8 +9,8 @@ namespace MathVault
     {
         [SerializeField] HandVisual leftHand;
         [SerializeField] HandVisual rightHand;
-        [SerializeField, Min(0)] float walkSpeed = 1.3f;
-        [SerializeField, Range(0, .8f)] float stickDeadZone = .2f;
+        [SerializeField, Min(0)] float walkSpeed = .75f;
+        [SerializeField, Range(0, .8f)] float stickDeadZone = .25f;
         [SerializeField] CharacterController body;
         readonly Vector3[] previousTip = new Vector3[2];
         readonly int[] previousSource = new int[2];
@@ -46,9 +46,10 @@ namespace MathVault
             Vector3 head = transform.InverseTransformPoint(eyes.transform.position);
             body.height = Mathf.Clamp(head.y,.75f,2.15f);
             body.center = new Vector3(head.x,body.height * .5f,head.z);
-            Vector3 movement = stick.magnitude > stickDeadZone
-                ? Vector3.ClampMagnitude(right * stick.x + forward * stick.y,1) * walkSpeed
-                : Vector3.zero;
+            float strength = Mathf.InverseLerp(stickDeadZone,1f,stick.magnitude);
+            float speed = walkSpeed * strength * strength;
+            Vector2 direction = stick.normalized;
+            Vector3 movement = (right * direction.x + forward * direction.y) * speed;
             Transform room = game.transform;
             Vector3 roomHead = room.InverseTransformPoint(eyes.transform.position);
             float floorHeight = room.InverseTransformPoint(transform.position).y;
