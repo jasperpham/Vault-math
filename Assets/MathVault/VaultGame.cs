@@ -49,7 +49,8 @@ namespace MathVault
             {
                 var displays = new List<XRDisplaySubsystem>();
                 SubsystemManager.GetSubsystems(displays);
-                if (!displays.Exists(display => display.running))
+                if (!displays.Exists(display => display.running) &&
+                    UnityEngine.XR.Management.XRGeneralSettings.Instance?.Manager?.activeLoader == null)
                 {
                     trackingOrigin.gameObject.SetActive(false);
                     trackingOrigin = null;

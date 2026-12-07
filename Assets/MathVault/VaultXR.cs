@@ -16,18 +16,13 @@ namespace MathVault
         readonly int[] previousSource = new int[2];
         readonly Collider[] pressedKey = new Collider[2];
         readonly bool[] triggerHeld = new bool[2];
-        readonly Transform[] controllerHands = new Transform[2];
-        readonly Transform[] controllerTips = new Transform[2];
         VaultGame game;
         Camera eyes;
-        Material handMaterial;
 
         public void Begin(VaultGame vault, Camera camera)
         {
             game = vault;
             eyes = camera;
-            handMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            handMaterial.color = new Color(.68f,.52f,.38f);
             foreach (var model in FindObjectsByType<OVRControllerHelper>(FindObjectsInactive.Include,FindObjectsSortMode.None))
                 if (model.gameObject.scene == game.gameObject.scene)
                     foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
@@ -54,7 +49,24 @@ namespace MathVault
             Vector3 movement = stick.magnitude > stickDeadZone
                 ? Vector3.ClampMagnitude(right * stick.x + forward * stick.y,1) * walkSpeed
                 : Vector3.zero;
-            body.Move((movement + Vector3.down * .4f) * Time.deltaTime);
+            Transform room = game.transform;
+            Vector3 roomHead = room.InverseTransformPoint(eyes.transform.position);
+            float floorHeight = room.InverseTransformPoint(transform.position).y;
+            if (floorHeight < -.15f || Mathf.Abs(roomHead.x) > 1.8f ||
+                roomHead.z < -1.83f || roomHead.z > 4.47f)
+            {
+                Vector3 headOffset = eyes.transform.position - transform.position;
+                headOffset.y = 0;
+                Reposition(room.TransformPoint(new Vector3(0,0,-1.02f)) - headOffset);
+                return;
+            }
+
+            Vector3 step = room.InverseTransformVector(movement * Time.deltaTime);
+            float x = Mathf.Clamp(roomHead.x + step.x,-1.56f,1.56f);
+            float z = Mathf.Clamp(roomHead.z + step.z,-1.59f,4.23f);
+            Vector3 boundedStep = room.TransformVector(new Vector3(x - roomHead.x,0,z - roomHead.z));
+            if (body.isGrounded) boundedStep += Vector3.down * (.4f * Time.deltaTime);
+            body.Move(boundedStep);
         }
 
         void LateUpdate()
@@ -84,16 +96,8 @@ namespace MathVault
             IHand hand = visual ? visual.Hand : null;
             bool hasHand = visual && visual.isActiveAndEnabled && visual.IsVisible && hand != null &&
                 hand.IsConnected && hand.IsTrackedDataValid && hand.GetJointPose(HandJointId.HandIndexTip,out joint);
-            int source = hasHand ? 1 : hasController ? 2 : 0;
+            int source = hasHand ? 1 : 0;
             Vector3 tip = joint.position;
-            if (source == 2)
-            {
-                if (!controllerHands[index]) BuildControllerHand(index);
-                controllerHands[index].gameObject.SetActive(true);
-                controllerHands[index].SetPositionAndRotation(space.TransformPoint(position),space.rotation * rotation);
-                tip = controllerTips[index].position;
-            }
-            else if (controllerHands[index]) controllerHands[index].gameObject.SetActive(false);
 
             if (source != previousSource[index]) pressedKey[index] = null;
             bool poked = false;
@@ -124,37 +128,6 @@ namespace MathVault
             previousSource[index] = source;
         }
 
-        void BuildControllerHand(int index)
-        {
-            var hand = new GameObject(index == 0 ? "Left controller hand" : "Right controller hand").transform;
-            hand.SetParent(transform,false);
-            controllerHands[index] = hand;
-            float side = index == 0 ? -1 : 1;
-            Part(hand,new Vector3(0,-.022f,.028f),new Vector3(.077f,.034f,.085f));
-            Part(hand,new Vector3(side * .024f,-.020f,.089f),new Vector3(.017f,.019f,.064f));
-            Part(hand,new Vector3(side * .024f,-.020f,.125f),new Vector3(.016f,.017f,.028f));
-            for (int finger = 0; finger < 3; finger++)
-            {
-                float x = side * (.006f - finger * .018f);
-                Part(hand,new Vector3(x,-.029f,.070f),new Vector3(.015f,.032f,.044f - finger * .004f));
-            }
-            Part(hand,new Vector3(side * .042f,-.032f,.028f),new Vector3(.028f,.026f,.044f));
-            controllerTips[index] = new GameObject("Index fingertip").transform;
-            controllerTips[index].SetParent(hand,false);
-            controllerTips[index].localPosition = new Vector3(side * .024f,-.020f,.139f);
-        }
-
-        void Part(Transform parent, Vector3 position, Vector3 scale)
-        {
-            var piece = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            piece.GetComponent<Collider>().enabled = false;
-            Destroy(piece.GetComponent<Collider>());
-            piece.transform.SetParent(parent,false);
-            piece.transform.localPosition = position;
-            piece.transform.localScale = scale;
-            piece.GetComponent<Renderer>().sharedMaterial = handMaterial;
-        }
-
         public void Reposition(Vector3 position)
         {
             body.enabled = false;
@@ -167,10 +140,6 @@ namespace MathVault
             }
         }
 
-        void OnDestroy()
-        {
-            if (handMaterial) Destroy(handMaterial);
-        }
     }
 }
 
