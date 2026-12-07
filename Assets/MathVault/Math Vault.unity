@@ -9113,7 +9113,8 @@ MonoBehaviour:
   Off: {fileID: 4833788482592932377, guid: 9f838db1898a4fc48ad106e32247a628, type: 2}
   annexArrival: {fileID: 2074591100}
   xr: {fileID: 1872572275}
-  maximumOperands: 050000000a0000000f00000014000000
+  maximumOperands: 080000000f0000001900000028000000
+  timeLimitSeconds: 120
 --- !u!4 &1412702259
 Transform:
   m_ObjectHideFlags: 0
