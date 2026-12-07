@@ -1,5 +1,6 @@
 using Oculus.Interaction;
 using Oculus.Interaction.Input;
+using Oculus.Interaction.Locomotion;
 using UnityEngine;
 using UnityEngine.XR;
 
@@ -9,7 +10,7 @@ namespace MathVault
     {
         [SerializeField] HandVisual leftHand;
         [SerializeField] HandVisual rightHand;
-        [SerializeField, Min(0)] float walkSpeed = .75f;
+        [SerializeField, Min(0)] float walkSpeed = .55f;
         [SerializeField, Range(0, .8f)] float stickDeadZone = .25f;
         [SerializeField] CharacterController body;
         readonly Vector3[] previousTip = new Vector3[2];
@@ -18,11 +19,17 @@ namespace MathVault
         readonly bool[] triggerHeld = new bool[2];
         VaultGame game;
         Camera eyes;
+        Vector3 walkForward;
 
         public void Begin(VaultGame vault, Camera camera)
         {
             game = vault;
             eyes = camera;
+            walkForward = transform.forward;
+            foreach (var connection in GetComponentsInChildren<LocomotionEventsConnection>(true))
+                connection.enabled = false;
+            foreach (var locomotor in GetComponentsInChildren<FirstPersonLocomotor>(true))
+                locomotor.gameObject.SetActive(false);
             foreach (var model in FindObjectsByType<OVRControllerHelper>(FindObjectsInactive.Include,FindObjectsSortMode.None))
                 if (model.gameObject.scene == game.gameObject.scene)
                     foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
@@ -33,28 +40,19 @@ namespace MathVault
                         renderer.forceRenderingOff = true;
         }
 
-        void Update()
+        void MovePlayer()
         {
-            if (!game) return;
             Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick,OVRInput.Controller.LTouch);
             var device = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             if (stick.sqrMagnitude < .001f && device.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis))
                 stick = axis;
-            Vector3 forward = Vector3.ProjectOnPlane(eyes.transform.forward,Vector3.up).normalized;
-            if (forward.sqrMagnitude < .01f) forward = transform.forward;
-            Vector3 right = Vector3.Cross(Vector3.up,forward);
-            Vector3 head = transform.InverseTransformPoint(eyes.transform.position);
-            body.height = Mathf.Clamp(head.y,.75f,2.15f);
-            body.center = new Vector3(head.x,body.height * .5f,head.z);
-            float strength = Mathf.InverseLerp(stickDeadZone,1f,stick.magnitude);
-            float speed = walkSpeed * strength * strength;
-            Vector2 direction = stick.normalized;
-            Vector3 movement = (right * direction.x + forward * direction.y) * speed;
+            Vector3 forward = Vector3.ProjectOnPlane(eyes.transform.forward,Vector3.up);
+            if (forward.sqrMagnitude > .04f) walkForward = forward.normalized;
             Transform room = game.transform;
             Vector3 roomHead = room.InverseTransformPoint(eyes.transform.position);
-            float floorHeight = room.InverseTransformPoint(transform.position).y;
-            if (floorHeight < -.15f || Mathf.Abs(roomHead.x) > 1.8f ||
-                roomHead.z < -1.83f || roomHead.z > 4.47f)
+            Vector3 roomOrigin = room.InverseTransformPoint(transform.position);
+            if (roomOrigin.y < -.15f ||
+                (OutsideRoom(roomOrigin) && OutsideRoom(roomHead)))
             {
                 Vector3 headOffset = eyes.transform.position - transform.position;
                 headOffset.y = 0;
@@ -62,17 +60,27 @@ namespace MathVault
                 return;
             }
 
-            Vector3 step = room.InverseTransformVector(movement * Time.deltaTime);
+            float strength = Mathf.InverseLerp(stickDeadZone,1f,stick.magnitude);
+            if (strength == 0) return;
+
+            Vector2 direction = stick.normalized;
+            Vector3 right = Vector3.Cross(Vector3.up,walkForward);
+            float distance = walkSpeed * strength * strength * Mathf.Min(Time.deltaTime,1f / 30f);
+            Vector3 movement = (right * direction.x + walkForward * direction.y) * distance;
+            Vector3 step = room.InverseTransformVector(movement);
             float x = Mathf.Clamp(roomHead.x + step.x,Mathf.Min(roomHead.x,-1.56f),Mathf.Max(roomHead.x,1.56f));
             float z = Mathf.Clamp(roomHead.z + step.z,Mathf.Min(roomHead.z,-1.59f),Mathf.Max(roomHead.z,4.23f));
             Vector3 boundedStep = room.TransformVector(new Vector3(x - roomHead.x,0,z - roomHead.z));
-            if (body.isGrounded) boundedStep += Vector3.down * (.4f * Time.deltaTime);
-            body.Move(boundedStep);
+            if (boundedStep.sqrMagnitude > 0) body.Move(boundedStep);
         }
+
+        static bool OutsideRoom(Vector3 position) =>
+            Mathf.Abs(position.x) > 1.8f || position.z < -1.83f || position.z > 4.47f;
 
         void LateUpdate()
         {
             if (!game) return;
+            MovePlayer();
             UpdateHand(0,leftHand,XRNode.LeftHand,OVRInput.Controller.LTouch);
             UpdateHand(1,rightHand,XRNode.RightHand,OVRInput.Controller.RTouch);
         }

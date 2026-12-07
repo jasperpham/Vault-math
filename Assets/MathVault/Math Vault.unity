@@ -12859,7 +12859,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MathVault.VaultXR
   leftHand: {fileID: 1084235683}
   rightHand: {fileID: 1084235682}
-  walkSpeed: 0.75
+  walkSpeed: 0.55
   stickDeadZone: 0.25
   body: {fileID: 1872572276}
 --- !u!143 &1872572276
