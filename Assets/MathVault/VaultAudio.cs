@@ -8,7 +8,7 @@ namespace MathVault
         internal const float DoorDuration = 2.4f;
         const int SampleRate = 24000;
         readonly AudioSource keypad, door, roomTone;
-        readonly AudioClip click, correct, incorrect, motion, reward, ambience;
+        readonly AudioClip click, correct, incorrect, motion, reward, ambience, alarm;
 
         internal VaultAudio(Transform room, Transform podium, Transform hinge)
         {
@@ -41,6 +41,9 @@ namespace MathVault
             roomTone.loop = true;
             roomTone.volume = .035f;
             roomTone.Play();
+            alarm = Clip("Security alert",1.4f,t =>
+                .7f * Bell(t,540,.34f) + .63f * Bell(t - .4f,390,.36f) +
+                .65f * Bell(t - .8f,540,.46f));
         }
 
         internal void KeyPress() => keypad.PlayOneShot(click,.40f);
@@ -48,6 +51,7 @@ namespace MathVault
         internal void IncorrectAnswer() => keypad.PlayOneShot(incorrect,.39f);
         internal void OpenDoor() => door.PlayOneShot(motion,.68f);
         internal void RevealTreasure() => door.PlayOneShot(reward,.59f);
+        internal void SecurityAlarm() => door.PlayOneShot(alarm,.64f);
 
         static AudioSource Source(Transform parent, string name, Vector3 position,
             float minDistance, float maxDistance)
@@ -102,6 +106,7 @@ namespace MathVault
             UnityEngine.Object.Destroy(motion);
             UnityEngine.Object.Destroy(reward);
             UnityEngine.Object.Destroy(ambience);
+            UnityEngine.Object.Destroy(alarm);
         }
     }
 }

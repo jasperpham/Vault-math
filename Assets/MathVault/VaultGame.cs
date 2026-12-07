@@ -27,15 +27,21 @@ namespace MathVault
 
         [SerializeField] VaultXR xr;
         [SerializeField] int[] maximumOperands = { 5, 10, 15, 20 };
+        [SerializeField, Min(1)] float timeLimitSeconds = 150;
+        const int WrongAnswerLimit = 5;
         readonly float[] keyRelease = new float[12];
         readonly Vector3[] keyRest = new Vector3[12];
         int level, correct, left, right;
+        int wrongAnswers;
+        int displayedSeconds;
         string entry = "";
-        bool transitioning, finished;
+        bool transitioning, finished, lockedOut, timerStarted, subtraction;
+        double deadline, retryAvailableAt;
         bool desktop;
         [System.NonSerialized] bool ready;
         Transform treasure;
         VaultAudio feedback;
+        VaultRunPanel runPanel;
 
         void Start()
         {
@@ -67,6 +73,7 @@ namespace MathVault
             treasure = new VaultRoom(this).BuildTreasure();
             treasure.gameObject.SetActive(false);
             feedback = new VaultAudio(transform, transform.Find("Calculator podium"), Hinge);
+            runPanel = new VaultRunPanel(transform);
             for (int index = 0; index < Keypad.Length; index++)
             {
                 keys.Add(Buttons[index], Keypad[index]);
@@ -101,13 +108,11 @@ namespace MathVault
         {
             int maximum = maximumOperands != null && level < maximumOperands.Length
                 ? Mathf.Clamp(maximumOperands[level],0,49) : (level + 1) * 5;
-            int previousLeft = left, previousRight = right;
-            do
-            {
-                left = Random.Range(0, maximum + 1);
-                right = Random.Range(0, maximum + 1);
-            } while (maximum > 0 && left == previousLeft && right == previousRight && (level > 0 || correct > 0));
-            Problem.Show($"{left}+{right}=?");
+            subtraction = (level * Lamps.Length + correct) % 2 == 1;
+            left = Random.Range(0, maximum + 1);
+            right = Random.Range(0, maximum + 1);
+            if (subtraction && right > left) (left, right) = (right, left);
+            Problem.Show($"{left}{(subtraction ? '-' : '+')}{right}=?");
         }
 
         public void Press(int key)
@@ -116,6 +121,12 @@ namespace MathVault
             if (!ready || index < 0) return;
             keyRelease[index] = Time.time + .095f;
             feedback.KeyPress();
+            CheckDeadline();
+            if (lockedOut)
+            {
+                if (key == -2 && Time.timeAsDouble >= retryAvailableAt) ResetRun();
+                return;
+            }
             if (transitioning || finished) return;
             if (key == -2)
             {
@@ -125,7 +136,15 @@ namespace MathVault
             if (key == -1 && entry.Length > 0)
                 entry = entry[..^1];
             if (key >= 0 && key <= 9 && (entry.Length < 2 || entry == "0"))
+            {
+                if (!timerStarted)
+                {
+                    timerStarted = true;
+                    deadline = Time.timeAsDouble + timeLimitSeconds;
+                    RefreshRunPanel();
+                }
                 entry = entry == "0" ? key.ToString() : entry + key;
+            }
             Answer.Show(entry);
         }
 
@@ -133,10 +152,18 @@ namespace MathVault
         {
             if (!int.TryParse(entry,out int value)) return;
             entry = "";
-            if (value != left + right)
+            int solution = subtraction ? left - right : left + right;
+            if (value != solution)
             {
-                feedback.IncorrectAnswer();
-                StartCoroutine(Retry());
+                wrongAnswers++;
+                if (wrongAnswers >= WrongAnswerLimit)
+                    LockOut("5 WRONG ANSWERS");
+                else
+                {
+                    RefreshRunPanel();
+                    feedback.IncorrectAnswer();
+                    StartCoroutine(Retry());
+                }
                 return;
             }
 
@@ -150,7 +177,57 @@ namespace MathVault
                 return;
             }
             Quadrants[level].sharedMaterial = Green;
+            if (level == Quadrants.Length - 1)
+            {
+                // The last answer wins even while the door animation is still pending.
+                finished = true;
+                runPanel.Hide();
+            }
             StartCoroutine(Advance());
+        }
+
+        void CheckDeadline()
+        {
+            if (!timerStarted || finished || lockedOut) return;
+            if (Time.timeAsDouble >= deadline)
+                LockOut("TIME EXPIRED");
+            else if (RemainingSeconds() != displayedSeconds)
+                RefreshRunPanel();
+        }
+
+        int RemainingSeconds() => Mathf.CeilToInt((float)(deadline - Time.timeAsDouble));
+
+        void RefreshRunPanel()
+        {
+            displayedSeconds = RemainingSeconds();
+            runPanel.UpdateCountdown(displayedSeconds, wrongAnswers, WrongAnswerLimit);
+        }
+
+        void LockOut(string reason)
+        {
+            lockedOut = true;
+            retryAvailableAt = Time.timeAsDouble + .9;
+            StopAllCoroutines();
+            transitioning = false;
+            entry = "";
+            Problem.Show("");
+            Answer.Show("--");
+            foreach (Renderer lamp in Lamps) lamp.sharedMaterial = Red;
+            foreach (Renderer quadrant in Quadrants) quadrant.sharedMaterial = Red;
+            runPanel.ShowLockout(reason);
+            feedback.SecurityAlarm();
+        }
+
+        void ResetRun()
+        {
+            lockedOut = timerStarted = false;
+            level = correct = wrongAnswers = 0;
+            entry = "";
+            foreach (Renderer lamp in Lamps) lamp.sharedMaterial = Off;
+            foreach (Renderer quadrant in Quadrants) quadrant.sharedMaterial = Red;
+            runPanel.Hide();
+            Answer.Show("");
+            NextProblem();
         }
 
         IEnumerator Retry()
@@ -169,7 +246,6 @@ namespace MathVault
             level++;
             if (level == Quadrants.Length)
             {
-                finished = true;
                 Problem.Show("OPEN");
                 treasure.gameObject.SetActive(true);
                 feedback.OpenDoor();
@@ -194,6 +270,7 @@ namespace MathVault
         void Update()
         {
             if (!ready) return;
+            CheckDeadline();
             for (int index = 0; index < KeyTravel.Length; index++)
             {
                 Transform cap = KeyTravel[index];
