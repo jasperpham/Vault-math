@@ -2,13 +2,6 @@
 
 Math Vault is a short VR game that turns addition practice into a vault puzzle. We wanted each answer to feel like it was doing something in the room. The player enters sums on a keypad, lights up the vault one piece at a time, and opens the door to a treasure chest after four rounds.
 
-## Run the project
-
-1. Open the project in Unity Hub with **Unity 6.3 LTS (6000.3.22f1)**.
-2. Open `Assets/MathVault/Math Vault.unity` and press **Play**.
-3. For VR, use a compatible OpenXR headset or activate the Meta XR Simulator before entering Play Mode. In VR, move with the left thumbstick and interact with the keypad using a controller or tracked hand.
-4. To play on a desktop, start Play Mode with the XR runtime inactive. Enter the answer with the number keys and press **Enter**. **Backspace** removes a digit. You can also click the keypad. Once the vault opens, press **Space** to enter the treasure room.
-
 ## How to play
 
 Read the addition problem on the vault door, enter the sum, and press the green check button. Each correct answer lights one of the five lamps above the door. A wrong answer clears the entry so you can try the same problem again. After five correct answers, one section of the door turns green and the next round begins. Complete all four rounds to open the vault.
