@@ -12,7 +12,7 @@ namespace MathVault
         [SerializeField] HandVisual rightHand;
         [SerializeField, Min(0)] float walkSpeed = .55f;
         [SerializeField, Range(0, .8f)] float stickDeadZone = .25f;
-        [SerializeField] CharacterController body;
+        [SerializeField] UnityEngine.CharacterController body;
         readonly Vector3[] previousTip = new Vector3[2];
         readonly int[] previousSource = new int[2];
         readonly Collider[] pressedKey = new Collider[2];

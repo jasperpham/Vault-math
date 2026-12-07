@@ -35,7 +35,7 @@ namespace MathVault
                 var mover = rig.GetComponentsInChildren<FirstPersonLocomotor>(true).Single();
                 if (new SerializedObject(mover).FindProperty("_playerOrigin").objectReferenceValue != rig.transform)
                     throw new Exception("The Meta mover does not target the same rig.");
-                if (!rig.GetComponent<CharacterController>())
+                if (!rig.GetComponent<UnityEngine.CharacterController>())
                     throw new Exception("Math Vault player collider was not found.");
 
                 File.WriteAllText(Result,"Confirmed both movement systems target the same camera rig. Building Windows player.");
